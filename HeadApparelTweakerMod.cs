@@ -22,7 +22,7 @@ namespace HeadApparelTweaker
             {
                 AlienIndex = LoadedModManager.RunningModsListForReading.FindIndex(mod => mod.PackageIdPlayerFacing == "erdelf.HumanoidAlienRaces.dev");
             }
-            Harmony harmony = new Harmony(this.Content.PackageIdPlayerFacing);
+            Harmony harmony = new(Content.PackageIdPlayerFacing);
             HarmonyPatchA5.PatchAllByHAT(harmony);
             if (AlienIndex != -1)
             {
@@ -43,7 +43,6 @@ namespace HeadApparelTweaker
         {
             SettingsWindowContents.WriteSettings();
             base.WriteSettings();
-            HATweakerSetting.MakeHideLists();
         }
 
         public static void ResolveAllApparelGraphics()
@@ -70,7 +69,7 @@ namespace HeadApparelTweaker
     [StaticConstructorOnStartup]
     public static class HATweakerCache
     {
-        public static List<ThingDef> HeadApparel = new List<ThingDef>();
+        public static List<ThingDef> HeadApparel = [];
         internal static Texture texture = null;
         internal static Texture2D modUI = ContentFinder<Texture2D>.Get("UI/Buttons/body_apparel_ui");
         internal static bool Initialized = false;
@@ -81,15 +80,12 @@ namespace HeadApparelTweaker
             get
             {
                 var headLayerList = DefDatabase<HeadLayerListDef>.AllDefs;
-                return headLayerList.Where(a => !a.HeadLayerList.NullOrEmpty()).SelectMany(a => a.HeadLayerList).ToList();
+                return [.. headLayerList.Where(a => !a.HeadLayerList.NullOrEmpty()).SelectMany(a => a.HeadLayerList)];
             }
         }
         public static bool IsColonist(Pawn pawn)
         {
-            if (HATweakerSetting.useIsColonistCache)
-            {
-                return ABEasyUtility.IsColonist(pawn);
-            }
+
             return pawn.IsColonist;
         }
         static HATweakerCache()
@@ -111,9 +107,9 @@ namespace HeadApparelTweaker
 
         public static List<ThingDef> GetAllOverHead()
         {
-            List<ThingDef> BodyHeadApparel = DefDatabase<ThingDef>.AllDefs.Where(x => x != null && x.IsApparel &&
+            List<ThingDef> BodyHeadApparel = [.. DefDatabase<ThingDef>.AllDefs.Where(x => x != null && x.IsApparel &&
             (((!x.apparel.bodyPartGroups.NullOrEmpty()) && (x.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.FullHead) || x.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.UpperHead) || x.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.Eyes)))
-            || ((!x.apparel.layers.NullOrEmpty()) && x.apparel.layers.Any(a => Layers.Contains(a.defName))))).ToList();
+            || ((!x.apparel.layers.NullOrEmpty()) && x.apparel.layers.Any(a => Layers.Contains(a.defName)))))];
             return BodyHeadApparel;
         }
 
@@ -125,13 +121,12 @@ namespace HeadApparelTweaker
         {
             if (def == null || !def.CanBeStyled())
             {
-                return new List<ThingStyleDef>();
+                return [];
             }
-            List<ThingStyleDef> styles = DefDatabase<StyleCategoryDef>.AllDefs
+            List<ThingStyleDef> styles = [.. DefDatabase<StyleCategoryDef>.AllDefs
                                 .SelectMany(sc => sc.thingDefStyles?
                                     .Where(ts => ts.StyleDef != null && ts.ThingDef == def)
-                                    .Select(ts => ts.StyleDef) ?? Enumerable.Empty<ThingStyleDef>())
-                                .ToList();
+                                    .Select(ts => ts.StyleDef) ?? [])];
             var random = def.randomStyle?.Select(a => a.StyleDef).Where(a => a != null);
             if (random != null && random.Any())
             {
@@ -141,34 +136,29 @@ namespace HeadApparelTweaker
         }
         internal static void DrawPawnCacheWithApparel(Pawn pawn, Apparel apparel, Vector2 size, Rot4 direction, out Texture texture)
         {
-            if (PawnTextureCache.GetPawnTextureCache(pawn, out var cache))
-            {
-                cache.GetPawnCacheWithApparel(apparel, size, direction, out texture);
-                return;
-
-            }
-            texture = null;
+            PawnTextureExtensions.GetPawnCacheWithApparel(pawn, apparel, size, direction, out Texture tex);
+            texture = tex;
         }
 
         internal static bool IsHeadApparel(ThingDef def)
         {
             return def.IsApparel && HATweakerCache.Layers.Contains(def.apparel.LastLayer.defName);
         }
-        internal static T isRotationData<T>(object obj)
+        internal static T IsRotationData<T>(object obj)
         {
-            if (obj is T)
+            if (obj is T t)
             {
-                return (T)obj;
+                return t;
             }
             else
             {
-                return default(T);
+                return default;
             }
         }
 
         internal static GUIStyle GetLabelStyle(TextAnchor anchor)
         {
-            return new GUIStyle(Verse.Text.CurFontStyle)
+            return new GUIStyle(Text.CurFontStyle)
             {
                 alignment = anchor
             };
@@ -255,13 +245,14 @@ namespace HeadApparelTweaker
             }
             return false;
         }
+
         public class AlienCompatible
         {
-            public Dictionary<int, string> AllAddons = new Dictionary<int, string>();
-            public Dictionary<int, List<Texture2D>> textures = new Dictionary<int, List<Texture2D>>();
+            public Dictionary<int, string> AllAddons = [];
+            public Dictionary<int, List<Texture2D>> textures = [];
             public AlienCompatible()
             {
-                List<AlienRace.ThingDef_AlienRace> allRaces = DefDatabase<AlienRace.ThingDef_AlienRace>.AllDefs.ToList();
+                List<AlienRace.ThingDef_AlienRace> allRaces = [.. DefDatabase<AlienRace.ThingDef_AlienRace>.AllDefs];
                 if (allRaces.NullOrEmpty())
                 {
                     return;
@@ -279,46 +270,30 @@ namespace HeadApparelTweaker
                         {
                             try
                             {
-                                var texS = ContentFinder<Texture2D>.Get(addon.path + "_south", false);
-                                var texN = ContentFinder<Texture2D>.Get(addon.path + "_north", false);
-                                var texE = ContentFinder<Texture2D>.Get(addon.path + "_east", false);
-                                var texW = ContentFinder<Texture2D>.Get(addon.path + "_west", false);
-                                List<Texture2D> tex = new List<Texture2D>();
-                                if (texS != null)
-                                {
-                                    tex.Add(texS);
-                                }
-                                if (texN != null)
-                                {
-                                    tex.Add(texN);
-                                }
-                                if (texE != null)
-                                {
-                                    tex.Add(texE);
-                                }
-                                if (texW != null)
-                                {
-                                    tex.Add(texW);
-                                }
-                                if (textures == null)
-                                {
-                                    textures = new Dictionary<int, List<Texture2D>>();
-                                }
-                                if (!tex.NullOrEmpty())
-                                {
-                                    textures.SetOrAdd(hash, tex);
-                                }
-                                /*if (graphics != null && graphics.Count() != 0)
-                                {
-                                    var gra = graphics.First();
-                                    string path = gra.GetPath();
-                                    if (!path.NullOrEmpty())
-                                    {
-                                        Log.Warning(path);
-                                        var tex = ContentFinder<Texture2D>.Get(path,false);
-                                        
-                                    }
-                                }*/
+                                SetAddonTextureAndHash(addon.path, hash);
+                            }
+                            catch
+                            {
+                                continue;
+                            }
+                        }
+                    }
+                }
+                List<AlienRace.RaceSettings> allUnA = [.. DefDatabase<AlienRace.RaceSettings>.AllDefs];
+                for (int k = 0; k < allUnA.Count; k++)
+                {
+                    string a = allUnA[k].defName;
+                    for (int i = 0; i < allUnA[k].universalBodyAddons.Count; i++)
+                    {
+                        AlienRace.AlienPartGenerator.BodyAddon addon = allUnA[k].universalBodyAddons[i];
+                        string b = a + "|" + (addon.Name.NullOrEmpty() ? "null" : addon.Name) + "|" + (addon.path.NullOrEmpty() ? "null" : addon.path);
+                        int hash = addon.GetHashCode();
+                        AllAddons.SetOrAdd(hash, b);
+                        if (!addon.path.NullOrEmpty())
+                        {
+                            try
+                            {
+                                SetAddonTextureAndHash(addon.path, hash);
                             }
                             catch
                             {
@@ -328,11 +303,54 @@ namespace HeadApparelTweaker
                     }
                 }
             }
+            public void SetAddonTextureAndHash(string path, int hash)
+            {
+                var texS = ContentFinder<Texture2D>.Get(path + "_south", false);
+                var texN = ContentFinder<Texture2D>.Get(path + "_north", false);
+                var texE = ContentFinder<Texture2D>.Get(path + "_east", false);
+                var texW = ContentFinder<Texture2D>.Get(path + "_west", false);
+                List<Texture2D> tex = new List<Texture2D>();
+                if (texS != null)
+                {
+                    tex.Add(texS);
+                }
+                if (texN != null)
+                {
+                    tex.Add(texN);
+                }
+                if (texE != null)
+                {
+                    tex.Add(texE);
+                }
+                if (texW != null)
+                {
+                    tex.Add(texW);
+                }
+                if (textures == null)
+                {
+                    textures = new Dictionary<int, List<Texture2D>>();
+                }
+                if (!tex.NullOrEmpty())
+                {
+                    textures.SetOrAdd(hash, tex);
+                }
+                /*if (graphics != null && graphics.Count() != 0)
+                {
+                    var gra = graphics.First();
+                    string path = gra.GetPath();
+                    if (!path.NullOrEmpty())
+                    {
+                        Log.Warning(path);
+                        var tex = ContentFinder<Texture2D>.Get(path,false);
+
+                    }
+                }*/
+            }
         }
     }
 
     public class HeadLayerListDef : Def
     {
-        public List<string> HeadLayerList = new List<string>();
+        public List<string> HeadLayerList = [];
     }
 }

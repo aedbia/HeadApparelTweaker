@@ -13,7 +13,7 @@ namespace HeadApparelTweaker
     public static class HarmonyPatchA5
     {
         public static float rotate = 0;
-        static Type This = typeof(HarmonyPatchA5);
+        static Type ThisType = typeof(HarmonyPatchA5);
         static Type renderTree = typeof(PawnRenderTree);
         static Type renderNodeSetup = typeof(DynamicPawnRenderNodeSetup_Apparel);
         static FieldInfo nodeSetupNap = null;
@@ -21,10 +21,10 @@ namespace HeadApparelTweaker
         static FieldInfo nodeSetupBNode = null;
         internal static void PatchAllByHAT(Harmony harmony)
         {
-            List<string> debug = new List<string>();
-            var sub = renderNodeSetup?.GetNestedTypes(BindingFlags.Instance | BindingFlags.NonPublic).Where(a => a.Name.IndexOf("ProcessApparel") != -1 && a.Name.IndexOf("d__5") != -1);
+            List<string> debug = [];
+            var sub = renderNodeSetup?.GetNestedTypes(BindingFlags.Instance | BindingFlags.NonPublic).Where(a => a.Name.Contains("ProcessApparel", StringComparison.CurrentCulture) && a.Name.Contains("d__5", StringComparison.CurrentCulture));
             MethodInfo processApparelN = null;
-            if (sub != null && sub.Count() != 0)
+            if (sub != null && sub.Any())
             {
                 //Log.Error("test");
                 var t = sub.First();
@@ -37,13 +37,13 @@ namespace HeadApparelTweaker
             bool fin = false;
             if (processApparel != null)
             {
-                harmony.Patch(processApparel, prefix: new HarmonyMethod(This, nameof(PreProcessApparel)));
+                harmony.Patch(processApparel, prefix: new HarmonyMethod(ThisType, nameof(PreProcessApparel)));
                 fin = true;
             }
             if (processApparelN != null)
             {
 
-                harmony.Patch(processApparelN, transpiler: new HarmonyMethod(This, nameof(TranProcessApparel)));
+                harmony.Patch(processApparelN, transpiler: new HarmonyMethod(ThisType, nameof(TranProcessApparel)));
                 if (fin)
                 {
                     debug.Add("0 Patch ProcessApparel");
@@ -52,14 +52,14 @@ namespace HeadApparelTweaker
             MethodInfo hv = AccessTools.Method(typeof(PawnRenderNodeWorker_Apparel_Head), nameof(PawnRenderNodeWorker_Apparel_Head.CanDrawNow));
             if (hv != null)
             {
-                harmony.Patch(hv, transpiler: new HarmonyMethod(This, nameof(TranCanDrawNow)));
+                harmony.Patch(hv, transpiler: new HarmonyMethod(ThisType, nameof(TranCanDrawNow)));
                 debug.Add("1 Patch Apparel_Head.CanDrawNow");
             }
 
             MethodInfo adjustParms = AccessTools.Method(renderTree, "AdjustParms");
             if (adjustParms != null)
             {
-                harmony.Patch(adjustParms, transpiler: new HarmonyMethod(This, nameof(TranAdjustParms)));
+                harmony.Patch(adjustParms, transpiler: new HarmonyMethod(ThisType, nameof(TranAdjustParms)));
                 debug.Add("2 Patch AdjustParms");
             }
 
@@ -91,8 +91,8 @@ namespace HeadApparelTweaker
             FieldInfo info1 = typeof(ThingDef).GetField("apparel");
             FieldInfo info2 = typeof(ApparelProperties).GetField("renderSkipFlags");
             MethodInfo method = AccessTools.PropertyGetter(typeof(Pawn_ApparelTracker), nameof(Pawn_ApparelTracker.WornApparel));
-            List<CodeInstruction> list = codes.ToList();
-            List<string> debug = new List<string>();
+            List<CodeInstruction> list = [.. codes];
+            List<string> debug = [];
             int success = 0;
             for (int i = 0; i < list.Count; i++)
             {
@@ -108,7 +108,7 @@ namespace HeadApparelTweaker
                         yield return new CodeInstruction(OpCodes.Ldloc_1);
                         yield return new CodeInstruction(OpCodes.Ldarg_0);
                         yield return new CodeInstruction(OpCodes.Ldfld, typeof(PawnRenderTree).GetField("pawn"));
-                        yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(This, nameof(SetDispalyFlags)));
+                        yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(ThisType, nameof(SetDispalyFlags)));
                     }
                     else if (code.Is(OpCodes.Callvirt, method))
                     {
@@ -116,7 +116,7 @@ namespace HeadApparelTweaker
                         yield return code;
                         yield return new CodeInstruction(OpCodes.Ldarg_0);
                         yield return new CodeInstruction(OpCodes.Ldfld, typeof(PawnRenderTree).GetField("pawn"));
-                        yield return new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(This, nameof(GetApparel_1)));
+                        yield return new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(ThisType, nameof(GetApparel_1)));
                     }
                     else if (i == 57)
                     {
@@ -143,7 +143,7 @@ namespace HeadApparelTweaker
         }
         public static IEnumerable<CodeInstruction> TranProcessApparel(IEnumerable<CodeInstruction> codes)
         {
-            List<CodeInstruction> list = codes.ToList();
+            List<CodeInstruction> list = [.. codes];
             FieldInfo field0 = AccessTools.Field(typeof(PawnRenderNodeProperties), nameof(PawnRenderNodeProperties.drawData));
             bool notNullField0 = field0 != null && nodeSetupNap != null && nodeSetupNpawn != null && nodeSetupBNode != null;
             for (int i = 0; i < list.Count; i++)
@@ -161,7 +161,7 @@ namespace HeadApparelTweaker
                     yield return new CodeInstruction(OpCodes.Ldfld, nodeSetupNpawn);
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
                     yield return new CodeInstruction(OpCodes.Ldfld, nodeSetupNap);
-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(This, nameof(SetHeadApparelProps)));
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(ThisType, nameof(SetHeadApparelProps)));
                     if (Prefs.DevMode)
                     {
                         Log.Message("[HAT]: Transpiler of ProcessApparel finished.");
@@ -177,8 +177,8 @@ namespace HeadApparelTweaker
         public static IEnumerable<CodeInstruction> TranSetDrafted(IEnumerable<CodeInstruction> codes)
         {
             MethodInfo aaa = AccessTools.Method(typeof(PriorityWork), nameof(PriorityWork.ClearPrioritizedWorkAndJobQueue));
-            List<CodeInstruction> list = codes.ToList();
-            bool patch = true;
+            List<CodeInstruction> list = [.. codes];
+            bool patch = false;
             for (int i = 0; i < list.Count; i++)
             {
                 CodeInstruction code = list[i];
@@ -187,8 +187,8 @@ namespace HeadApparelTweaker
                     yield return code;
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
                     yield return new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(Pawn_DraftController), "pawn"));
-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(This, nameof(UpdateApparelData)));
-                    patch = false;
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(ThisType, nameof(UpdateApparelData)));
+                    patch = true;
                 }
                 else
                 {
@@ -197,19 +197,20 @@ namespace HeadApparelTweaker
             }
             if (patch)
             {
-                Log.Warning("TranSetDrafted(2)-Fail");
+                Log.Message("[HAT]: Transpiler of SetDrafted finished.");
             }
         }
 
         public static IEnumerable<CodeInstruction> TranSetPosition(IEnumerable<CodeInstruction> codes)
         {
-            List<CodeInstruction> list = codes.ToList();
-            bool patch = true;
+            List<CodeInstruction> list = [.. codes];
+            bool patch = false;
             for (int i = 0; i < list.Count; i++)
             {
                 CodeInstruction code = list[i];
-                if (i < list.Count - 5 && code.opcode == OpCodes.Ldarg_0 && list[i + 1].opcode == OpCodes.Ldarg_1
-                    && list[i + 2].opcode == OpCodes.Stfld && list[i + 3].opcode == OpCodes.Ldarg_0 && list[i + 4].opcode == OpCodes.Call)
+                if (i < 37 && i > 33 && code.opcode == OpCodes.Ldarg_0 && list[i + 1].opcode == OpCodes.Ldarg_1
+                    && list[i + 2].opcode == OpCodes.Stfld && list[i + 3].opcode == OpCodes.Ldarg_0
+                    && list[i + 4].opcode == OpCodes.Call)
                 {
                     yield return code;
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
@@ -217,7 +218,7 @@ namespace HeadApparelTweaker
                     yield return new CodeInstruction(OpCodes.Ldarg_1);
                     yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HarmonyPatchA5), nameof(IsPositionChange)));
                     yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    patch = false;
+                    patch = true;
                 }
                 else
                 {
@@ -226,26 +227,28 @@ namespace HeadApparelTweaker
             }
             if (patch)
             {
-                Log.Warning("TranSetPosition(3)-Fail");
+                Log.Message("[HAT]: Transpiler of TranSetPosition finished.");
             }
         }
 
         public static IEnumerable<CodeInstruction> TranCanDrawNow(IEnumerable<CodeInstruction> codes, ILGenerator generator)
         {
-            CodeMatcher codeMatcher = new CodeMatcher(codes, generator);
+            CodeMatcher codeMatcher = new(codes, generator);
             codeMatcher
                 .MatchStartForward(CodeMatch.Calls(typeof(PawnRenderNodeWorker_Apparel_Head).Method(nameof(PawnRenderNodeWorker_Apparel_Head.HeadgearVisible))))
                 .ThrowIfInvalid("Invalid")
                 .RemoveInstruction()
                 //.Advance()
-                .Insert(new CodeInstruction[]
-                {
+                .Insert(
+                [
                     new CodeInstruction(OpCodes.Ldarg_1),
-                    new CodeInstruction(OpCodes.Call,This.Method(nameof(CanDrawInBed)))
-                });
+                    new CodeInstruction(OpCodes.Call,ThisType.Method(nameof(CanDrawInBed)))
+                ]);
             //Log.Warning(codeMatcher.Instruction.ToStringSafe());
             return codeMatcher.Instructions();
         }
+
+#pragma warning disable IDE0060 // 删除未使用的参数
         public static bool CanDrawInBed(PawnDrawParms parms, PawnRenderNode n)
         {
             /*if (parms.pawn == null || n.apparel == null) return false;
@@ -256,12 +259,14 @@ namespace HeadApparelTweaker
             return true;
         }
 
+
         public static bool PreProcessApparel(Pawn pawn, PawnRenderTree tree, Apparel ap, PawnRenderNode headApparelNode, PawnRenderNode bodyApparelNode, Dictionary<PawnRenderNode, int> layerOffsets, ref IEnumerable<ValueTuple<PawnRenderNode, PawnRenderNode>> __result)
+#pragma warning restore IDE0060 // 删除未使用的参数
         {
             bool canDraw = CanDrawApparel(pawn, ap);
             if (!canDraw)
             {
-                __result = new List<ValueTuple<PawnRenderNode, PawnRenderNode>>();
+                __result = [];
             }
             return canDraw;
         }
@@ -269,7 +274,7 @@ namespace HeadApparelTweaker
         {
             if (ApplyGraphicData(pawn))
             {
-                bool dis = false;
+                bool dis;
                 if (SettingsWindowContents.ShowPawnGraphic && SettingsWindowContents.pawn == pawn)
                 {
                     if (SettingsWindowContents.showBodyApparel)
@@ -313,21 +318,20 @@ namespace HeadApparelTweaker
             List<Apparel> or;
             try
             {
-                if (PawnTextureCache.GetPawnTextureCache(pawn, out var cache))
-                {
-                    or = cache.GetApparelList(origin);
-                }
-                else
+
+                or = pawn.GetDrawApparelsFromComp();
+                if (or.NullOrEmpty())
                 {
                     or = origin;
                 }
+
             }
             catch (Exception e)
             {
                 Log.ErrorOnce(e.ToString(), pawn.GetHashCode());
                 or = origin;
             }
-            List<Apparel> a = or == null ? new List<Apparel>() : new List<Apparel>(or);
+            List<Apparel> a = or == null ? [] : [.. or];
             a.RemoveAll(b => !CanDisplay(b, pawn));
             return a;
         }
@@ -352,11 +356,11 @@ namespace HeadApparelTweaker
                 List<RenderSkipFlagDef> list;
                 if (SettingsWindowContents.ShowPawnGraphic && SettingsWindowContents.apparel != apparel)
                 {
-                    return new List<RenderSkipFlagDef>();
+                    return [];
                 }
                 if (origin.NullOrEmpty())
                 {
-                    list = new List<RenderSkipFlagDef>();
+                    list = [];
                     if (data.DefaultNoEyes)
                     {
                         list.Add(RenderSkipFlagDefOf.Eyes);
@@ -364,7 +368,7 @@ namespace HeadApparelTweaker
                 }
                 else
                 {
-                    list = new List<RenderSkipFlagDef>(origin);
+                    list = [.. origin];
 
                 }
                 if (!data.NoHair)
@@ -394,7 +398,7 @@ namespace HeadApparelTweaker
 
         private static bool CanDisplay(Apparel ap, Pawn pawn)
         {
-            if (HATweakerSetting.TryGetApparelDataWithPawn(pawn, ap, out HATweakerSetting.HATSettingData data))
+            if (HATweakerSetting.TryGetApparelDataWithPawn(ap, out HATweakerSetting.HATSettingData data))
             {
                 return data.CanDraw(pawn);
             }
@@ -405,7 +409,7 @@ namespace HeadApparelTweaker
         {
             if (!ApplyGraphicData(pawn)
                 || apparel == null
-                || !HATweakerSetting.TryGetApparelDataWithPawn(pawn, apparel, out var data))
+                || !HATweakerSetting.TryGetApparelDataWithPawn(apparel, out var data))
                 return;
 
             if (data.AdvanceMode)
@@ -432,8 +436,11 @@ namespace HeadApparelTweaker
 
         public static void IsPositionChange(Thing thing, IntVec3 ago, IntVec3 now)
         {
-            if (!(thing is Pawn pawn) || ago == now || pawn.apparel?.WornApparel == null || !ApplyGraphicData(pawn)) return;
-            pawn.Notify_PositionChanged(ago, now);
+            if (thing == null || ago == now || thing is PawnFlyer) return;
+            if (thing is Pawn pawn && pawn.apparel?.WornApparel != null && ApplyGraphicData(pawn))
+            {
+                pawn.Notify_PositionChanged(ago, now);
+            }
         }
 
 

@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Verse;
-using static HeadApparelTweaker.HATweakerSetting;
 
 namespace HeadApparelTweaker
 {
@@ -19,28 +18,20 @@ namespace HeadApparelTweaker
         internal static Apparel apparel = null;
         private static Vector2 position0 = Vector2.zero;
         private static float height0 = 0;
-        private static HATweakerSetting.HATSettingData copyData = new HATweakerSetting.HATSettingData();
         private static bool copy = false;
         private static bool ReDrawPawnTexture = true;
         private static Color color = new ColorInt(38, 43, 43).ToColor;
         private static bool reFliter = true;
-        private static QuickSearchWidget quickSearch = new QuickSearchWidget();
+        private static QuickSearchWidget quickSearch = new();
         private static int TabInt = 0;
         private static ThingStyleDef chooseStyle;
         internal static bool ShowPawnGraphic = false;
-        private static List<ThingDef> thingDefCache = new List<ThingDef>();
+        private static List<ThingDef> thingDefCache = [];
         internal static bool showBodyApparel = true;
-        internal static TranslationOfHATSetting allTranslations = null;
-        private static Vector2 BaScrLoc = Vector2.zero;
-        private const float unitH = 120f;
-        private static List<ScrollViewContent> basicSettingUnits = new List<ScrollViewContent>();
-        private static List<ScrollViewContent> fliterListCache = new List<ScrollViewContent>();
-        private static List<TabRecord> tabs = new List<TabRecord>();
+        private static HATweakerSetting.HATSettingData copyData = null;
+        private static ScrollViewWidgets<BasicSettingUnit> basicSettings;
+        private static List<TabRecord> tabs = [];
         private static bool drawScrollBar = false;
-        private static void NotifyReFliter()
-        {
-            reFliter = true;
-        }
 
         private static void SetTabInt(int i)
         {
@@ -62,15 +53,25 @@ namespace HeadApparelTweaker
                 }
             }
         }
+        public static string SettingValueString(int index)
+        {
+            return index switch
+            {
+                0 => (string)"No_Graphic".Translate(),
+                1 => (string)"No_Hair".Translate(),
+                2 => (string)"No_Beard".Translate(),
+                3 => (string)"Hide_Indoor".Translate(),
+                4 => (string)"Hide_No_Fight".Translate(),
+                5 => (string)"Hide_In_Bed".Translate(),
+                6 => (string)"Hide_Non_Vacuum".Translate(),
+                _ => throw new IndexOutOfRangeException("Invalid index for SettingValue: " + index),
+            };
+        }
         public static void DoSettingsWindowContents(Rect inRect)
         {
             if (!HATweakerCache.Initialized)
             {
                 return;
-            }
-            if (allTranslations == null)
-            {
-                allTranslations = new TranslationOfHATSetting();
             }
             List<ThingDef> list = HATweakerCache.HeadApparel;
             if (list.NullOrEmpty())
@@ -84,30 +85,27 @@ namespace HeadApparelTweaker
                 ReDrawPawnTexture = true;
             }
             float height = inRect.height * 0.04f;
-            Rect searchRect = new Rect(inRect.x, inRect.y, inRect.width * 0.3f, height);
-            Rect tabsRect = new Rect(inRect.x + inRect.width * 0.31f, inRect.y + height, inRect.width * 0.69f, height);
-            quickSearch.OnGUI(searchRect, NotifyReFliter, NotifyReFliter);
-            if (tabs == null)
-            {
-                tabs = new List<TabRecord>();
-            }
+            Rect searchRect = new(inRect.x, inRect.y, inRect.width * 0.3f, height);
+            Rect tabsRect = new(inRect.x + inRect.width * 0.31f, inRect.y + height, inRect.width * 0.69f, height);
+            quickSearch.OnGUI(searchRect, () => reFliter = true, () => reFliter = true);
+            tabs ??= [];
             if (tabs.Empty())
             {
-                tabs.Add(new TabRecord(allTranslations.BASetting, () =>
+                tabs.Add(new TabRecord("Basic_Settings".Translate(), () =>
                 {
                     SetTabInt(0);
                 }, TabInt == 0));
-                tabs.Add(new TabRecord(allTranslations.ADVSetting, () =>
+                tabs.Add(new TabRecord("Advanced_Settings".Translate(), () =>
                 {
                     SetTabInt(1);
                 }, TabInt == 1));
-                tabs.Add(new TabRecord(allTranslations.GLOSetting, () =>
+                tabs.Add(new TabRecord("Global_Settings".Translate(), () =>
                 {
                     SetTabInt(2);
                 }, TabInt == 2));
                 if (HATweakerMod.AlienIndex != -1)
                 {
-                    tabs.Add(new TabRecord(allTranslations.ALISetting, () =>
+                    tabs.Add(new TabRecord("Alien_Patch_Settings".Translate(), () =>
                     {
                         SetTabInt(3);
                     }, TabInt == 3));
@@ -144,40 +142,23 @@ namespace HeadApparelTweaker
             Rect rect0 = inRect.BottomPart(0.95f);
             Widgets.DrawWindowBackground(rect0);
 
-            if (basicSettingUnits == null)
+            if (basicSettings == null)
             {
-                basicSettingUnits = new List<ScrollViewContent>();
-            }
-            if (basicSettingUnits.Count == 0)
-            {
-                for (int i = 0; i < list.Count; i++)
-                {
-                    ThingDef def = list[i];
-                    basicSettingUnits.Add(new BasicSettingUnit(rect0.width, unitH, def));
-                }
+                float innerWidth = rect0.width - 16f;
+                basicSettings = new ScrollViewWidgets<BasicSettingUnit>([.. list.Select(def => new BasicSettingUnit(innerWidth, def))]);
             }
             if (reFliter)
             {
-                fliterListCache = basicSettingUnits.Where(c => quickSearch.filter.Matches(c.displayName)).ToList();
+                basicSettings.NotifyUnitsChange();
             }
-            if (fliterListCache.NullOrEmpty())
-            {
-                quickSearch.noResultsMatched = true;
-            }
-            else
-            {
-                quickSearch.noResultsMatched = false;
-                ABWidgetsExtensions.DrawScrollPanel(rect0.ContractedBy(3f), fliterListCache, ref BaScrLoc);
-            }
-
+            basicSettings.Draw(rect0);
+            quickSearch.noResultsMatched = basicSettings.isEmpty;
         }
 
         private static void DrawAdvanceSettings(List<ThingDef> origin, Rect inRect)
         {
             float LabelHeigh = 30f;
             float itemHeight = LabelHeigh + 5f;
-            string useDefault = allTranslations.useDefault;
-            string useDefault1 = allTranslations.useDefault1;
             bool adjustStyles = ModsConfig.IdeologyActive;
             Rect rect0 = inRect.BottomPart(0.95f);
             if (origin.NullOrEmpty())
@@ -186,7 +167,7 @@ namespace HeadApparelTweaker
             }
             if (reFliter)
             {
-                thingDefCache = origin.Where(c => quickSearch.filter.Matches(c.label)).ToList();
+                thingDefCache = [.. origin.Where(c => quickSearch.filter.Matches(c.label))];
             }
             Rect outRect = rect0.LeftPart(0.3f);
             Widgets.DrawWindowBackground(outRect);
@@ -194,20 +175,21 @@ namespace HeadApparelTweaker
 
             if (!thingDefCache.NullOrEmpty())
             {
-                Rect viewRect = new Rect(-3f, -3f, outRect.width - 26f, itemHeight * thingDefCache.Count + 3f);
+                Rect viewRect = new(-3f, -3f, outRect.width - 26f, itemHeight * thingDefCache.Count + 3f);
                 Widgets.BeginScrollView(outRect, ref loc, viewRect, true);
 
                 // 计算可见范围
-                int startIndex = Mathf.FloorToInt(loc.y / itemHeight);
-                int visibleCount = Mathf.CeilToInt(outRect.height / itemHeight) + 1;
-                int endIndex = Mathf.Min(startIndex + visibleCount, thingDefCache.Count);
+                // 虚拟列表边界修正
+                int startIndex = Mathf.Clamp(Mathf.FloorToInt(loc.y / itemHeight), 0, thingDefCache.Count - 1);
+                int visibleCount = Mathf.CeilToInt(outRect.height / itemHeight) + 2;
+                int endIndex = Mathf.Clamp(startIndex + visibleCount, 0, thingDefCache.Count);
 
                 for (int idx = startIndex; idx < endIndex; idx++)
                 {
                     ThingDef c = thingDefCache[idx];
                     float yPos = idx * itemHeight;
-                    Rect rect1 = new Rect(LabelHeigh + 5f, yPos, outRect.width - 60f, LabelHeigh);
-                    Rect rect2 = new Rect(0f, yPos, LabelHeigh, LabelHeigh);
+                    Rect rect1 = new(LabelHeigh + 5f, yPos, outRect.width - 60f, LabelHeigh);
+                    Rect rect2 = new(0f, yPos, LabelHeigh, LabelHeigh);
 
                     Widgets.DrawHighlightIfMouseover(rect1);
                     if (Widgets.RadioButtonLabeled(rect1, c.label, choose == c))
@@ -245,15 +227,15 @@ namespace HeadApparelTweaker
             }
             Rect outRect0 = main.LeftHalf();
             float uw = outRect0.width - (drawScrollBar ? 17f : 0f);
-            Widgets.BeginScrollView(outRect0, ref position0, new Rect(0, 0, uw, height0));
-            Rect main1 = new Rect(5f, 5f, uw - 10f, LabelHeigh);
+            Widgets.BeginScrollView(outRect0, ref position0, new(0, 0, uw, height0));
+            Rect main1 = new(5f, 5f, uw - 10f, LabelHeigh);
             if (!styles.NullOrEmpty())
             {
                 Widgets.DrawBoxSolid(main1, color);
-                GUI.Label(main1, allTranslations.style, labelStyle);
+                GUI.Label(main1, "Style".Translate(), labelStyle);
                 main1.y += LabelHeigh;
                 bool useD = data.UseDefault;
-                Widgets.CheckboxLabeled(main1, useDefault, ref data.UseDefault);
+                Widgets.CheckboxLabeled(main1, "Use_Default0".Translate(), ref data.UseDefault);
                 if (useD != data.UseDefault)
                 {
                     ReDrawPawnTexture = true;
@@ -267,10 +249,10 @@ namespace HeadApparelTweaker
                     Widgets.DrawHighlightSelected(main1);
                 }
                 labelStyle.alignment = TextAnchor.MiddleRight;
-                Rect iconL = new Rect(main1.x, main1.y, main1.height, main1.height);
-                Rect labelR = new Rect(main1.x + main1.height, main1.y, main1.width - main1.height, main1.height);
+                Rect iconL = new(main1.x, main1.y, main1.height, main1.height);
+                Rect labelR = new(main1.x + main1.height, main1.y, main1.width - main1.height, main1.height);
                 GUI.DrawTexture(iconL, def.uiIcon);
-                GUI.Label(labelR, allTranslations.defaultStr, labelStyle);
+                GUI.Label(labelR, "Default".Translate(), labelStyle);
                 if (Widgets.ButtonInvisible(main1))
                 {
                     chooseStyle = null;
@@ -314,12 +296,12 @@ namespace HeadApparelTweaker
                 Widgets.DrawLineHorizontal(main1.x, main1.y - 5f, main1.width);
             }
             Widgets.DrawBoxSolid(main1, color);
-            GUI.Label(main1, allTranslations.BASetting, labelStyle);
+            GUI.Label(main1, "Basic_Settings".Translate(), labelStyle);
             main1.y += LabelHeigh;
             if (adjustStyles && chooseStyle != null)
             {
                 bool useD = data.UseDefault;
-                Widgets.CheckboxLabeled(main1, useDefault1, ref data.UseDefault);
+                Widgets.CheckboxLabeled(main1, "Use_Default1".Translate(), ref data.UseDefault);
                 if (useD != data.UseDefault)
                 {
                     ReDrawPawnTexture = true;
@@ -329,362 +311,298 @@ namespace HeadApparelTweaker
             }
             LabelHeigh -= 3f;
             main1.height -= 3f;
-            Widgets.DrawHighlightIfMouseover(main1);
-            if (Widgets.RadioButtonLabeled(main1, allTranslations.noGraphic, data.NoGraphic))
+            int settingValueCount = ModsConfig.OdysseyActive ? 7 : 6;
+            for (int i = 0; i < settingValueCount; i++)
             {
-                data.NoGraphic = !data.NoGraphic;
-                ReDrawPawnTexture = true;
+                Widgets.DrawHighlightIfMouseover(main1);
+                var settingValue = data.SettingValue(i);
+                if (Widgets.RadioButtonLabeled(main1, SettingValueString(i), settingValue))
+                {
+                    data.SettingValue(i) = !settingValue;
+                    ReDrawPawnTexture = true;
+                }
+                main1.y += LabelHeigh;
+                if (i == 0 && settingValue)
+                {
+                    break;
+                }
             }
-            if (!data.NoGraphic)
+            main1.y += 10f;
+            if (isHeadApparel)
             {
-                main1.y += LabelHeigh;
-                Widgets.DrawHighlightIfMouseover(main1);
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.noHair, data.NoHair))
+                Widgets.DrawLineHorizontal(main1.x, main1.y - 5f, main1.width);
+                LabelHeigh += 3f;
+                main1.height += 3f;
+                Widgets.DrawBoxSolid(main1, color);
+                bool adv = data.AdvanceMode;
+                Widgets.CheckboxLabeled(main1, "Advance_Mode".Translate(), ref data.AdvanceMode);
+                if (adv != data.AdvanceMode)
                 {
-                    data.NoHair = !data.NoHair;
                     ReDrawPawnTexture = true;
                 }
-                main1.y += LabelHeigh;
-                Widgets.DrawHighlightIfMouseover(main1);
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.noBeard, data.NoBeard))
+                if (data.AdvanceMode)
                 {
-                    data.NoBeard = !data.NoBeard;
-                    ReDrawPawnTexture = true;
-                }
-                main1.y += LabelHeigh;
-                Widgets.DrawHighlightIfMouseover(main1);
-
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.hideDoor, data.HideInDoor))
-                {
-                    data.HideInDoor = !data.HideInDoor;
-                    ReDrawPawnTexture = true;
-                }
-                main1.y += LabelHeigh;
-                Widgets.DrawHighlightIfMouseover(main1);
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.hideFight, data.HideNoFight))
-                {
-                    data.HideNoFight = !data.HideNoFight;
-                    ReDrawPawnTexture = true;
-                }
-                main1.y += LabelHeigh;
-                Widgets.DrawHighlightIfMouseover(main1);
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.hideBed, data.HideInBed))
-                {
-                    data.HideInBed = !data.HideInBed;
-                    ReDrawPawnTexture = true;
-                }
-                if (Widgets.RadioButtonLabeled(main1, allTranslations.hideBed, data.HideInBed))
-                {
-                    data.HideInBed = !data.HideInBed;
-                    ReDrawPawnTexture = true;
-                }
-                main1.y += LabelHeigh;
-                if (ModsConfig.OdysseyActive)
-                {
-                    Widgets.DrawHighlightIfMouseover(main1);
-                    if (Widgets.RadioButtonLabeled(main1, allTranslations.hideNonVacuum, data.HideNonVacuum))
+                    drawScrollBar = true;
+                    main1.y += (main1.height + 2f);
+                    Rect copyLoc = new Rect(main1.x, main1.y, main1.height, main1.height);
+                    if (Widgets.ButtonImage(copyLoc, TexButton.Copy))
                     {
-                        data.HideNonVacuum = !data.HideNonVacuum;
+                        copyData ??= new HATweakerSetting.HATSettingData();
+                        copyData.NorthOffset = data.NorthOffset;
+                        copyData.EastOffset = data.EastOffset;
+                        copyData.SouthOffset = data.SouthOffset;
+                        copyData.WestOffset = data.WestOffset;
+                        copyData.NorthRotation = data.NorthRotation;
+                        copyData.EastRotation = data.EastRotation;
+                        copyData.SouthRotation = data.SouthRotation;
+                        copyData.WestRotation = data.WestRotation;
+                        copyData.size = data.size;
+                        copyData.LayerOffset = data.LayerOffset;
+                        copy = true;
+                    }
+                    ;
+                    copyLoc.x += copyLoc.width + 5f;
+                    if (copy && Widgets.ButtonImage(copyLoc, TexButton.Paste))
+                    {
+                        data.NorthOffset = copyData.NorthOffset;
+                        data.EastOffset = copyData.EastOffset;
+                        data.SouthOffset = copyData.SouthOffset;
+                        data.WestOffset = copyData.WestOffset;
+                        data.NorthRotation = copyData.NorthRotation;
+                        data.EastRotation = copyData.EastRotation;
+                        data.SouthRotation = copyData.SouthRotation;
+                        data.WestRotation = copyData.WestRotation;
+                        data.size = copyData.size;
+                        data.LayerOffset = copyData.LayerOffset;
                         ReDrawPawnTexture = true;
                     }
-                    main1.y += (LabelHeigh + 10f);
+                    ;
+                    Rect rectAdj = new Rect(main1.x, main1.y + main1.height + 3f, main1.width, (main1.height + 10) * 3);
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "Size".Translate() + ":" + data.size.ToString("F2"), ref data.size.x, ref data.size.y, 0.5f, 2, 0.01f, () => data.size = Vector2.one))
+                    {
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "South".Translate() + ":" + data.SouthOffset.ToString("F2"), ref data.SouthOffset.x, ref data.SouthOffset.y, -1, 1, 0.01f, () => data.SouthOffset = Vector2.zero))
+                    {
+                        data.SetOffset(Rot4.South);
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "North".Translate() + ":" + data.NorthOffset.ToString("F2"), ref data.NorthOffset.x, ref data.NorthOffset.y, -1, 1, 0.01f, () => data.NorthOffset = Vector2.zero))
+                    {
+                        data.SetOffset(Rot4.North);
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "West".Translate() + ":" + data.WestOffset.ToString("F2"), ref data.WestOffset.x, ref data.WestOffset.y, -1, 1, 0.01f, () => data.WestOffset = Vector2.zero))
+                    {
+                        data.SetOffset(Rot4.West);
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "East".Translate() + ":" + data.EastOffset.ToString("F2"), ref data.EastOffset.x, ref data.EastOffset.y, -1, 1, 0.01f, () => data.EastOffset = Vector2.zero))
+                    {
+                        data.SetOffset(Rot4.East);
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "Rotate".Translate() + ":" + "South".Translate() + "[" + data.SouthRotation.ToString("0") + "]" + "North".Translate() + "[" + data.NorthRotation.ToString("0") + "]", ref data.SouthRotation, ref data.NorthRotation, -180, 180, 1, () =>
+                    {
+                        data.SouthRotation = 0f;
+                        data.NorthRotation = 0f;
+                        ReDrawPawnTexture = true;
+                    }))
+                    {
+                        data.SetRotation(Rot4.South);
+                        data.SetRotation(Rot4.North);
+                        ReDrawPawnTexture = true;
+                    }
+                    rectAdj.y += rectAdj.height + 2f;
+                    if (ABGuiExtensions.DrawAdjust(rectAdj, "Rotate".Translate() + ":" + "East".Translate() + "[" + data.EastRotation.ToString("0") + "]" + "West".Translate() + "[" + data.WestRotation.ToString("0") + "]", ref data.EastRotation, ref data.WestRotation, -180, 180, 1, () =>
+                    {
+                        data.EastRotation = 0f;
+                        data.WestRotation = 0f;
+                    }))
+                    {
+                        data.SetRotation(Rot4.East);
+                        data.SetRotation(Rot4.West);
+                        ReDrawPawnTexture = true;
+                    }
+                    main1.height = rectAdj.height * 0.4f;
+                    main1.y = rectAdj.y + rectAdj.height + 2f;
+                    Widgets.Label(main1.LeftPart(0.7f), "layerOffset".Translate() + ":" + data.LayerOffset.ToString("f4"));
+                    bool work = false;
+                    if (Widgets.ButtonText(main1.RightPart(0.3f).TopHalf(), "reset".Translate()))
+                    {
+                        data.LayerOffset = 0f;
+                        work = true;
+                    }
+                    main1.height = rectAdj.height * 0.3f;
+                    main1.y += (main1.height + 2f);
+                    if (ABGuiExtensions.HorizontalSlider(main1, ref data.LayerOffset, -0.03f, 0.03f, 0.0001f))
+                    {
+                        work = true;
+                    }
+                    if (work)
+                    {
+                        data.GetDrawData(true);
+                        ReDrawPawnTexture = true;
+                    }
                 }
                 else
                 {
-                    main1.y += 10f;
+                    drawScrollBar = false;
                 }
-
-                if (isHeadApparel)
+                Widgets.EndScrollView();
+                LabelHeigh = 30f;
+                height0 = main1.y + main1.height + 5f;
+                Rect main2 = main.RightHalf();
+                Rect main3 = new(main2.x, main2.y, main2.width, main2.height - LabelHeigh - 5f);
+                Rect two = new(main2.x, main2.y + main2.height - LabelHeigh, main2.width, LabelHeigh);
+                Widgets.DrawWindowBackground(main3);
+                List<Pawn> Colonists = [];
+                if (Current.Game != null && Current.Game.CurrentMap != null && Current.Game.CurrentMap.mapPawns != null)
                 {
-                    Widgets.DrawLineHorizontal(main1.x, main1.y - 5f, main1.width);
-                    LabelHeigh += 3f;
-                    main1.height += 3f;
-                    Widgets.DrawBoxSolid(main1, color);
-                    bool adv = data.AdvanceMode;
-                    Widgets.CheckboxLabeled(main1, allTranslations.ADVMode, ref data.AdvanceMode);
-                    if (adv != data.AdvanceMode)
-                    {
-                        ReDrawPawnTexture = true;
-                    }
-                    if (data.AdvanceMode)
-                    {
-                        drawScrollBar = true;
-                        main1.y += (main1.height + 2f);
-                        Rect copyLoc = new Rect(main1.x, main1.y, main1.height, main1.height);
-                        if (Widgets.ButtonImage(copyLoc, TexButton.Copy))
-                        {
-                            if (copyData == null)
-                            {
-                                copyData = new HATweakerSetting.HATSettingData();
-                            }
-                            copyData.NorthOffset = data.NorthOffset;
-                            copyData.EastOffset = data.EastOffset;
-                            copyData.SouthOffset = data.SouthOffset;
-                            copyData.WestOffset = data.WestOffset;
-                            copyData.NorthRotation = data.NorthRotation;
-                            copyData.EastRotation = data.EastRotation;
-                            copyData.SouthRotation = data.SouthRotation;
-                            copyData.WestRotation = data.WestRotation;
-                            copyData.size = data.size;
-                            copyData.LayerOffset = data.LayerOffset;
-                            copy = true;
-                        }
-                        ;
-                        copyLoc.x += copyLoc.width + 5f;
-                        if (copy && Widgets.ButtonImage(copyLoc, TexButton.Paste))
-                        {
-                            data.NorthOffset = copyData.NorthOffset;
-                            data.EastOffset = copyData.EastOffset;
-                            data.SouthOffset = copyData.SouthOffset;
-                            data.WestOffset = copyData.WestOffset;
-                            data.NorthRotation = copyData.NorthRotation;
-                            data.EastRotation = copyData.EastRotation;
-                            data.SouthRotation = copyData.SouthRotation;
-                            data.WestRotation = copyData.WestRotation;
-                            data.size = copyData.size;
-                            data.LayerOffset = copyData.LayerOffset;
-                            ReDrawPawnTexture = true;
-                        }
-                        ;
-                        Rect rectAdj = new Rect(main1.x, main1.y + main1.height + 3f, main1.width, (main1.height + 10) * 3);
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.size + data.size.ToString("F2"), ref data.size.x, ref data.size.y, 0.5f, 2, 0.01f, () => data.size = Vector2.one))
-                        {
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.south + data.SouthOffset.ToString("F2"), ref data.SouthOffset.x, ref data.SouthOffset.y, -1, 1, 0.01f, () => data.SouthOffset = Vector2.zero))
-                        {
-                            data.SetOffset(Rot4.South);
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.north + data.NorthOffset.ToString("F2"), ref data.NorthOffset.x, ref data.NorthOffset.y, -1, 1, 0.01f, () => data.NorthOffset = Vector2.zero))
-                        {
-                            data.SetOffset(Rot4.North);
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.west + data.WestOffset.ToString("F2"), ref data.WestOffset.x, ref data.WestOffset.y, -1, 1, 0.01f, () => data.WestOffset = Vector2.zero))
-                        {
-                            data.SetOffset(Rot4.West);
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.east + data.EastOffset.ToString("F2"), ref data.EastOffset.x, ref data.EastOffset.y, -1, 1, 0.01f, () => data.EastOffset = Vector2.zero))
-                        {
-                            data.SetOffset(Rot4.East);
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.rotate + allTranslations.south + "[" + data.SouthRotation.ToString("0") + "]" + allTranslations.north + "[" + data.NorthRotation.ToString("0") + "]", ref data.SouthRotation, ref data.NorthRotation, -180, 180, 1, () =>
-                        {
-                            data.SouthRotation = 0f;
-                            data.NorthRotation = 0f;
-                            ReDrawPawnTexture = true;
-                        }))
-                        {
-                            data.SetRotation(Rot4.South);
-                            data.SetRotation(Rot4.North);
-                            ReDrawPawnTexture = true;
-                        }
-                        rectAdj.y += rectAdj.height + 2f;
-                        if (ABWidgetsExtensions.DrawAdjust(rectAdj, allTranslations.rotate + allTranslations.east + "[" + data.EastRotation.ToString("0") + "]" + allTranslations.west + "[" + data.WestRotation.ToString("0") + "]", ref data.EastRotation, ref data.WestRotation, -180, 180, 1, () =>
-                        {
-                            data.EastRotation = 0f;
-                            data.WestRotation = 0f;
-                        }))
-                        {
-                            data.SetRotation(Rot4.East);
-                            data.SetRotation(Rot4.West);
-                            ReDrawPawnTexture = true;
-                        }
-                        main1.height = rectAdj.height * 0.4f;
-                        main1.y = rectAdj.y + rectAdj.height + 2f;
-                        Widgets.Label(main1.LeftPart(0.7f), allTranslations.layerOffset + data.LayerOffset.ToString("f4"));
-                        bool work = false;
-                        if (Widgets.ButtonText(main1.RightPart(0.3f).TopHalf(), allTranslations.reset))
-                        {
-                            data.LayerOffset = 0f;
-                            work = true;
-                        }
-                        main1.height = rectAdj.height * 0.3f;
-                        main1.y += (main1.height + 2f);
-                        if (ABWidgetsExtensions.HorizontalSlider(main1, ref data.LayerOffset, -0.03f, 0.03f, 0.0001f))
-                        {
-                            work = true;
-                        }
-                        if (work)
-                        {
-                            data.GetDrawData(true);
-                            ReDrawPawnTexture = true;
-                        }
-                    }
-                    else
-                    {
-                        drawScrollBar = false;
-                    }
+                    Colonists = Current.Game.CurrentMap.mapPawns.FreeColonists;
                 }
-                /*main1.y += (main1.height + 10f);
-                Widgets.DrawLineHorizontal(main1.x, main1.y - 5f, main1.width);
-                Widgets.DrawBoxSolid(main1, color);
-                GUI.Label(main1, "HAT_GLOLayer".Translate(), labelStyle);
-                main1.y += LabelHeigh + 2f;
-                if (Widgets.ButtonText(main1, "GLO_Layer".Translate()))
+                if (!Colonists.NullOrEmpty())
                 {
-
-                }*/
-            }
-            Widgets.EndScrollView();
-            LabelHeigh = 30f;
-            height0 = main1.y + main1.height + 5f;
-            Rect main2 = main.RightHalf();
-            Rect main3 = new Rect(main2.x, main2.y, main2.width, main2.height - LabelHeigh - 5f);
-            Rect two = new Rect(main2.x, main2.y + main2.height - LabelHeigh, main2.width, LabelHeigh);
-            Widgets.DrawWindowBackground(main3);
-            List<Pawn> Colonists = new List<Pawn>();
-            if (Current.Game != null && Current.Game.CurrentMap != null && Current.Game.CurrentMap.mapPawns != null)
-            {
-                Colonists = Current.Game.CurrentMap.mapPawns.FreeColonists;
-            }
-            if (!Colonists.NullOrEmpty())
-            {
-                if (pawn == null)
-                {
-                    pawn = Colonists.FirstOrDefault();
-                }
-                if (pawn != null)
-                {
-                    if (Widgets.ButtonText(main3.TopPart(0.05f), pawn.Name.ToStringFull))
+                    pawn ??= Colonists.FirstOrDefault();
+                    if (pawn != null)
                     {
-                        List<FloatMenuOption> Options = new List<FloatMenuOption>();
-                        for (int i = 0; i < Colonists.Count; i++)
+                        if (Widgets.ButtonText(main3.TopPart(0.05f), pawn.Name.ToStringFull))
                         {
-                            Pawn pa = Colonists[i];
-                            string now = "";
-                            if (pa == pawn)
+                            List<FloatMenuOption> Options = [];
+                            for (int i = 0; i < Colonists.Count; i++)
                             {
-                                now = "(Now)".Translate();
-                            }
-                            Options.Add(new FloatMenuOption(pa.Name.ToStringShort + now, () => { pawn = pa; ReDrawPawnTexture = true; }));
-                        }
-                        Find.WindowStack.Add(new FloatMenu(Options));
-                    }
-                    if (choose != null)
-                    {
-                        if (apparel == null || apparel.def != choose)
-                        {
-                            apparel = HATweakerUtility.NewApparel(choose);
-                            apparel.SetStyleDef(chooseStyle);
-                        }
-                        if (apparel != null && ReDrawPawnTexture)
-                        {
-                            try
-                            {
-                                ShowPawnGraphic = true;
-                                HATweakerUtility.DrawPawnCacheWithApparel(pawn, apparel, new Vector2(main2.width, main2.height), direction, out HATweakerCache.texture);
-                                ShowPawnGraphic = false;
-                            }
-                            catch (Exception e)
-                            {
-                                Log.Error(e.Message);
-                            }
-                            finally
-                            {
-                                if (HATweakerCache.texture != null)
+                                Pawn pa = Colonists[i];
+                                string now = "";
+                                if (pa == pawn)
                                 {
-                                    ReDrawPawnTexture = false;
+                                    now = "(Now)".Translate();
+                                }
+                                Options.Add(new FloatMenuOption(pa.Name.ToStringShort + now, () => { pawn = pa; ReDrawPawnTexture = true; }));
+                            }
+                            Find.WindowStack.Add(new FloatMenu(Options));
+                        }
+                        if (choose != null)
+                        {
+                            if (apparel == null || apparel.def != choose)
+                            {
+                                apparel = HATweakerUtility.NewApparel(choose);
+                                apparel.SetStyleDef(chooseStyle);
+                            }
+                            if (apparel != null && ReDrawPawnTexture)
+                            {
+                                try
+                                {
+                                    ShowPawnGraphic = true;
+                                    HATweakerUtility.DrawPawnCacheWithApparel(pawn, apparel, new Vector2(main2.width, main2.height), direction, out HATweakerCache.texture);
+                                    ShowPawnGraphic = false;
+                                }
+                                catch (Exception e)
+                                {
+                                    Log.Error(e.Message);
+                                }
+                                finally
+                                {
+                                    if (HATweakerCache.texture != null)
+                                    {
+                                        ReDrawPawnTexture = false;
+                                    }
                                 }
                             }
+                            Rect main4 = two;
+                            float cha = main3.height * 0.05f;
+                            if (HATweakerCache.texture != null
+                                && Widgets.ButtonImage(new Rect(main3.x + main3.width - cha - 1f, main3.y + cha + 1f, cha, cha), HATweakerCache.modUI, tooltip: "Show_Body_Apparel".Translate()))
+                            {
+                                ReDrawPawnTexture = true;
+                                showBodyApparel = !showBodyApparel;
+                            }
+                            if (HATweakerCache.texture != null)
+                            {
+                                GUI.DrawTexture(main3.BottomPart(0.95f), HATweakerCache.texture);
+                            }
+                            if (Widgets.ButtonText(main4.LeftPart(0.32f), "←—"))
+                            {
+                                if (direction == Rot4.South)
+                                {
+                                    direction = Rot4.West;
+                                }
+                                else if (direction == Rot4.West)
+                                {
+                                    direction = Rot4.North;
+                                }
+                                else if (direction == Rot4.North)
+                                {
+                                    direction = Rot4.East;
+                                }
+                                else
+                                {
+                                    direction = Rot4.South;
+                                }
+                                ReDrawPawnTexture = true;
+                            }
+                            if (Widgets.ButtonText(main4.RightPart(0.32f), "—→"))
+                            {
+                                if (direction == Rot4.South)
+                                {
+                                    direction = Rot4.East;
+                                }
+                                else if (direction == Rot4.East)
+                                {
+                                    direction = Rot4.North;
+                                }
+                                else if (direction == Rot4.North)
+                                {
+                                    direction = Rot4.West;
+                                }
+                                else
+                                {
+                                    direction = Rot4.South;
+                                }
+                                ReDrawPawnTexture = true;
+                            }
+                            two = main4.RightPart(0.66f).LeftHalf();
                         }
-                        Rect main4 = two;
-                        float cha = main3.height * 0.05f;
-                        if (HATweakerCache.texture != null
-                            && Widgets.ButtonImage(new Rect(main3.x + main3.width - cha - 1f, main3.y + cha + 1f, cha, cha), HATweakerCache.modUI, tooltip: "Show_Body_Apparel".Translate()))
-                        {
-                            ReDrawPawnTexture = true;
-                            showBodyApparel = !showBodyApparel;
-                        }
-                        if (HATweakerCache.texture != null)
-                        {
-                            GUI.DrawTexture(main3.BottomPart(0.95f), HATweakerCache.texture);
-                        }
-                        if (Widgets.ButtonText(main4.LeftPart(0.32f), "←—"))
-                        {
-                            if (direction == Rot4.South)
-                            {
-                                direction = Rot4.West;
-                            }
-                            else if (direction == Rot4.West)
-                            {
-                                direction = Rot4.North;
-                            }
-                            else if (direction == Rot4.North)
-                            {
-                                direction = Rot4.East;
-                            }
-                            else
-                            {
-                                direction = Rot4.South;
-                            }
-                            ReDrawPawnTexture = true;
-                        }
-                        if (Widgets.ButtonText(main4.RightPart(0.32f), "—→"))
-                        {
-                            if (direction == Rot4.South)
-                            {
-                                direction = Rot4.East;
-                            }
-                            else if (direction == Rot4.East)
-                            {
-                                direction = Rot4.North;
-                            }
-                            else if (direction == Rot4.North)
-                            {
-                                direction = Rot4.West;
-                            }
-                            else
-                            {
-                                direction = Rot4.South;
-                            }
-                            ReDrawPawnTexture = true;
-                        }
-                        two = main4.RightPart(0.66f).LeftHalf();
                     }
                 }
-            }
-            else
-            {
-                pawn = null;
-                HATweakerCache.texture = null;
-                GUI.Label(main3, "Into_Game".Translate(), labelStyle);
-            }
-            if (Mouse.IsOver(two))
-            {
-                TooltipHandler.TipRegion(two, "Reset_Change_Tooltip".Translate());
-            }
-            if (Widgets.ButtonText(two, allTranslations.resetChange))
-            {
-                if (data.AdvanceMode)
+                else
                 {
-                    data.size = Vector2.one;
-                    data.SouthOffset = Vector2.zero;
-                    data.NorthOffset = Vector2.zero;
-                    data.EastOffset = Vector2.zero;
-                    data.WestOffset = Vector2.zero;
-                    data.SouthRotation = 0f;
-                    data.NorthRotation = 0f;
-                    data.EastRotation = 0f;
-                    data.WestRotation = 0f;
+                    pawn = null;
+                    HATweakerCache.texture = null;
+                    GUI.Label(main3, "Into_Game".Translate(), labelStyle);
                 }
-                data.GetDrawData(true);
-                if (!HATweakerSetting.SettingData.NullOrEmpty() && HATweakerSetting.SettingData.ContainsKey(def.defName))
+                if (Mouse.IsOver(two))
                 {
-                    HATweakerSetting.SettingData.Remove(def.defName);
+                    TooltipHandler.TipRegion(two, "Reset_Change_Tooltip".Translate());
                 }
-                ReDrawPawnTexture = true;
-            }
+                if (Widgets.ButtonText(two, "Reset_Change".Translate()))
+                {
+                    if (data.AdvanceMode)
+                    {
+                        data.size = Vector2.one;
+                        data.SouthOffset = Vector2.zero;
+                        data.NorthOffset = Vector2.zero;
+                        data.EastOffset = Vector2.zero;
+                        data.WestOffset = Vector2.zero;
+                        data.SouthRotation = 0f;
+                        data.NorthRotation = 0f;
+                        data.EastRotation = 0f;
+                        data.WestRotation = 0f;
+                    }
+                    data.GetDrawData(true);
+                    if (!HATweakerSetting.SettingData.NullOrEmpty() && HATweakerSetting.SettingData.ContainsKey(def.defName))
+                    {
+                        HATweakerSetting.SettingData.Remove(def.defName);
+                    }
+                    ReDrawPawnTexture = true;
+                }
 
+            }
         }
 
         private static void DrawGlobalSettings(List<ThingDef> list, Rect inRect)
@@ -692,85 +610,85 @@ namespace HeadApparelTweaker
             Rect rect0 = inRect.BottomPart(0.95f);
             Rect one = rect0.TopPart(0.04f);
             one.width /= 3f;
-            if (Widgets.ButtonText(one, allTranslations.quickNG))
+            if (Widgets.ButtonText(one, "Quick_NoGraphic".Translate()))
             {
                 QuickSetting(list, 0, true);
             }
             one.x += one.width;
-            if (Widgets.ButtonText(one, allTranslations.quickHH))
+            if (Widgets.ButtonText(one, "Quick_HideHair".Translate()))
             {
                 QuickSetting(list, 1, true);
             }
             one.x += one.width;
-            if (Widgets.ButtonText(one, allTranslations.quickSH))
+            if (Widgets.ButtonText(one, "Quick_DisplayHair".Translate()))
             {
                 QuickSetting(list, 1, false);
             }
             one.x -= 2f * one.width;
             one.width *= 3f;
             one.y += one.height + 5f;
-            if (Widgets.ButtonText(one.LeftHalf(), allTranslations.quickHB))
+            if (Widgets.ButtonText(one.LeftHalf(), "Quick_HideBeard".Translate()))
             {
                 QuickSetting(list, 2, true);
             }
-            if (Widgets.ButtonText(one.RightHalf(), allTranslations.quickSB))
+            if (Widgets.ButtonText(one.RightHalf(), "Quick_DisplayBeard".Translate()))
             {
                 QuickSetting(list, 2, false);
             }
             one.y += one.height + 5f;
-            if (Widgets.ButtonText(one.LeftHalf(), allTranslations.quickHD))
+            if (Widgets.ButtonText(one.LeftHalf(), "Quick_Open_HideInDoor".Translate()))
             {
                 QuickSetting(list, 3, true);
             }
 
-            if (Widgets.ButtonText(one.RightHalf(), allTranslations.quickSD))
+            if (Widgets.ButtonText(one.RightHalf(), "Quick_Close_HideInDoor".Translate()))
             {
                 QuickSetting(list, 3, false);
             }
             one.y += one.height + 5f;
-            if (Widgets.ButtonText(one.LeftHalf(), allTranslations.quickHF))
+            if (Widgets.ButtonText(one.LeftHalf(), "Quick_Open_HideNoFight".Translate()))
             {
                 QuickSetting(list, 4, true);
             }
-            if (Widgets.ButtonText(one.RightHalf(), allTranslations.quickSF))
+            if (Widgets.ButtonText(one.RightHalf(), "Quick_Close_HideNoFight".Translate()))
             {
                 QuickSetting(list, 4, false);
             }
             one.y += one.height + 5f;
-            if (Widgets.ButtonText(one.LeftHalf(), allTranslations.quickHBed))
+            if (Widgets.ButtonText(one.LeftHalf(), "Quick_Open_HideInBed".Translate()))
             {
                 QuickSetting(list, 5, true);
             }
-            if (Widgets.ButtonText(one.RightHalf(), allTranslations.quickSBed))
+            if (Widgets.ButtonText(one.RightHalf(), "Quick_Close_HideInBed".Translate()))
             {
                 QuickSetting(list, 5, false);
             }
             if (ModsConfig.OdysseyActive)
             {
                 one.y += one.height + 5f;
-                if (Widgets.ButtonText(one.LeftHalf(), allTranslations.quickHV))
+                if (Widgets.ButtonText(one.LeftHalf(), "Quick_Open_HideNonVacuum".Translate()))
                 {
                     QuickSetting(list, 6, true);
                 }
-                if (Widgets.ButtonText(one.RightHalf(), allTranslations.quickSV))
+                if (Widgets.ButtonText(one.RightHalf(), "Quick_Close_HideNonVacuum".Translate()))
                 {
                     QuickSetting(list, 6, false);
                 }
             }
             one.y += one.height + 5f;
-            if (Widgets.ButtonText(one, allTranslations.resetAll))
+            if (Widgets.ButtonText(one, "Reset_All_Setting".Translate()))
             {
                 HATweakerSetting.SettingData.Clear();
                 HATweakerSetting.InitSetting();
             }
             one.y += one.height + 5f;
-            Widgets.CheckboxLabeled(one, allTranslations.onColonist, ref HATweakerSetting.WorkOnColonist);
+            Widgets.CheckboxLabeled(one, "Only_Colonist".Translate(), ref HATweakerSetting.WorkOnColonist);
             one.y += one.height + 5f;
-            Widgets.CheckboxLabeled(one, allTranslations.COLCache, ref HATweakerSetting.useIsColonistCache);
+            Widgets.CheckboxLabeled(one, "useIsColonistCache".Translate(), ref HATweakerSetting.useIsColonistCache);
             one.y += one.height + 5f;
-            Widgets.Label(one, allTranslations.GLOLayer + ":" + HATweakerSetting.BaseLayerOffset.ToString("f4"));
+            Widgets.Label(one, "Global_Layer_Offset".Translate() + ":" + HATweakerSetting.BaseLayerOffset.ToString("f4"));
             one.y += one.height + 5f;
-            if (ABWidgetsExtensions.HorizontalSlider(one, ref HATweakerSetting.BaseLayerOffset, -0.03f, 0.03f, 0.0001f))
+            if (ABGuiExtensions.HorizontalSlider(one, ref HATweakerSetting.BaseLayerOffset, -0.03f, 0.03f, 0.0001f))
             {
                 try
                 {
@@ -801,9 +719,9 @@ namespace HeadApparelTweaker
 
             }
             one.y += one.height + 5f;
-            Widgets.CheckboxLabeled(one, allTranslations.EnableExperimental, ref HATweakerSetting.enableExperimental);
-            TooltipHandler.TipRegion(one, allTranslations.EnableExperimentalTip);
-           
+            Widgets.CheckboxLabeled(one, "Enable_Experimental".Translate(), ref HATweakerSetting.enableExperimental);
+            TooltipHandler.TipRegion(one, "Enable_Experimental_Tip".Translate());
+
         }
 
         private static void QuickSetting(List<ThingDef> list, int a, bool on)
@@ -812,16 +730,18 @@ namespace HeadApparelTweaker
             {
                 ThingDef def = list[i];
                 bool isHeadApparel = HATweakerUtility.IsHeadApparel(def);
-                if (HATweakerSetting.SettingData.TryGetValue(def.defName, out HATSettingData data))
+                if (HATweakerSetting.SettingData.TryGetValue(def.defName, out HATweakerSetting.HATSettingData data))
                 {
                     QuickSetSingleData(ref data, a, on, isHeadApparel);
                     if (!data.ChildrenData.NullOrEmpty())
                     {
-                        var datas = data.ChildrenData.Values.GetEnumerator();
-                        while (datas.MoveNext())
+                        var keys = data.ChildrenData.Keys.ToList();
+                        for (int k = 0; k < keys.Count; k++)
                         {
-                            HATSettingData data1 = datas.Current;
-                            QuickSetSingleData(ref data1, a, on, isHeadApparel);
+                            string key = keys[k];
+                            var child = data.ChildrenData[key];
+                            QuickSetSingleData(ref child, a, on, isHeadApparel);
+                            data.ChildrenData[key] = child;
                         }
                     }
                 }
@@ -829,7 +749,7 @@ namespace HeadApparelTweaker
             ResolveAllApparelGraphics();
         }
 
-        private static void QuickSetSingleData(ref HATSettingData data, int a, bool on, bool isHeadApparel)
+        private static void QuickSetSingleData(ref HATweakerSetting.HATSettingData data, int a, bool on, bool isHeadApparel)
         {
             if (a == 0)
             {
@@ -874,7 +794,7 @@ namespace HeadApparelTweaker
             bool hasTextures = !textures.NullOrEmpty();
             Widgets.DrawWindowBackground(rect0);
             float wi = (rect0.width - 36f) / 4;
-            Rect rect00 = new Rect(rect0.x + 5f, rect0.y + 5f, wi - 5f, LabelHeigh);
+            Rect rect00 = new(rect0.x + 5f, rect0.y + 5f, wi - 5f, LabelHeigh);
             Widgets.DrawLineHorizontal(rect0.x, rect00.y + LabelHeigh, rect0.width, Color.grey);
             Widgets.Label(rect00, "Race".Translate());
             Widgets.DrawLineVertical(rect00.x + rect00.width, rect0.y, LabelHeigh + 5);
@@ -893,10 +813,10 @@ namespace HeadApparelTweaker
             Widgets.DrawLineVertical(rect00.x + rect00.width, rect0.y, LabelHeigh + 5);
             if (!dict.NullOrEmpty())
             {
-                Rect outRect = new Rect(rect0.x + 5f, rect0.y + LabelHeigh + 10f, rect0.width - 10f, rect0.height - LabelHeigh - 20f);
-                Rect viewRect = new Rect(0, 0, outRect.width - 26f, (LabelHeigh + 5f) * dict.Count + 3f);
-                Rect rect1 = new Rect(0, 0f, viewRect.width / 4, LabelHeigh);
-                Rect iconLoc = new Rect(0, 0, rect1.width * 3, LabelHeigh);
+                Rect outRect = new(rect0.x + 5f, rect0.y + LabelHeigh + 10f, rect0.width - 10f, rect0.height - LabelHeigh - 20f);
+                Rect viewRect = new(0, 0, outRect.width - 26f, (LabelHeigh + 5f) * dict.Count + 3f);
+                Rect rect1 = new(0, 0f, viewRect.width / 4, LabelHeigh);
+                Rect iconLoc = new(0, 0, rect1.width * 3, LabelHeigh);
                 Widgets.BeginScrollView(outRect, ref loc, viewRect, true);
                 int index = 0;
                 foreach (int dictKey in dict.Keys)
@@ -910,7 +830,7 @@ namespace HeadApparelTweaker
                             if (Mouse.IsOver(iconLoc))
                             {
                                 Vector2 v;
-                                int co = tex.Count();
+                                int co = tex.Count;
                                 if (co > 2)
                                 {
                                     v = new Vector2(200, 200);
@@ -923,7 +843,6 @@ namespace HeadApparelTweaker
                                 {
                                     v = new Vector2(200, 100);
                                 }
-                                ABWidgetsExtensions.DrawTooltipsGrid(tex.ToArray(), v, 2);
                             }
                         }
                         string[] strings = disc.Split('|');
@@ -943,10 +862,7 @@ namespace HeadApparelTweaker
                             }
                             else
                             {
-                                if (HATweakerSetting.WithHair == null)
-                                {
-                                    HATweakerSetting.WithHair = new List<string>();
-                                }
+                                HATweakerSetting.WithHair ??= [];
                                 HATweakerSetting.WithHair.Add(disc);
                             }
                         }
@@ -958,10 +874,7 @@ namespace HeadApparelTweaker
                             }
                             else
                             {
-                                if (HATweakerSetting.WithBeard == null)
-                                {
-                                    HATweakerSetting.WithBeard = new List<string>();
-                                }
+                                HATweakerSetting.WithBeard ??= [];
                                 HATweakerSetting.WithBeard.Add(disc);
                             }
                         }
@@ -993,7 +906,6 @@ namespace HeadApparelTweaker
         {
             Reset();
             ResolveAllApparelGraphics();
-            allTranslations = new TranslationOfHATSetting();
         }
 
         public static void ResolveAllApparelGraphics()
@@ -1003,13 +915,15 @@ namespace HeadApparelTweaker
                 return;
             }
             Map map = Current.Game.CurrentMap;
-            if (map.mapPawns != null && !map.mapPawns.AllPawns.NullOrEmpty())
+            var allPawns = map.mapPawns?.AllPawns;
+            if (allPawns != null && !allPawns.NullOrEmpty())
             {
-                foreach (Pawn pawn in map.mapPawns.AllPawns)
+                for (int i = 0; i < allPawns.Count; i++)
                 {
-                    if (pawn.apparel != null && pawn.apparel.AnyApparel)
+                    Pawn p = allPawns[i];
+                    if (p.apparel != null && p.apparel.AnyApparel)
                     {
-                        pawn.Drawer?.renderer?.SetAllGraphicsDirty();
+                        p.Drawer?.renderer?.SetAllGraphicsDirty();
                     }
                 }
             }
@@ -1017,159 +931,116 @@ namespace HeadApparelTweaker
         }
     }
 
-    public class BasicSettingUnit : ScrollViewContent
+    public class BasicSettingUnit : ICullScrollViewUnit
     {
-        private float height = 100;
-        public override float Height => height;
+        public float Height => unitHeight;
 
-        ThingDef def;
-        float unitHeight = 30f;
-        List<ThingStyleDef> styles;
+        public string Title => def.label;
+        readonly ThingDef def;
         bool hasStyles = false;
-        private int baseUnitCount = 3;
+        static bool OdysseyActive = false;
+        float pictureHight = 60;
+        float LabelHeigh = 30;
+        float unitHeight = 90;
+        float controlUnitWidth = 30;
+        float width = 90;
+        Action Action;
         static readonly Color color0 = new ColorInt(40, 48, 48).ToColor;
         static readonly Color color1 = new ColorInt(32, 32, 32).ToColor;
         static readonly Color color2 = new ColorInt(16, 16, 16).ToColor;
-        static readonly GUIStyle TextMidCenter = ABEasyUtility.GetTextStyle(TextAnchor.MiddleCenter);
-        static TranslationOfHATSetting tran = null;
-        public BasicSettingUnit(float width, float height, ThingDef def) : base(width, height, def.defName, def.label)
+        static readonly GUIStyle TextMidCenter = ABGuiExtensions.GetTextStyle(TextAnchor.MiddleCenter);
+        public BasicSettingUnit(float InnerWidth, ThingDef def, Action action = null)
         {
             this.def = def;
-            if (!ModsConfig.IdeologyActive)
-            {
-                return;
-            }
+            Action = action;
             if (ModsConfig.OdysseyActive)
             {
-                baseUnitCount = 4;
+                OdysseyActive = true;
             }
-            this.height = unitHeight * baseUnitCount + 15f;
-            if (def.CanBeStyled() && !def.RelevantStyleCategories.NullOrEmpty())
+            if (ModsConfig.IdeologyActive && def.CanBeStyled() && !def.RelevantStyleCategories.NullOrEmpty() && !HATweakerUtility.GetThingStyleDefs(def).NullOrEmpty())
             {
-                this.styles = HATweakerUtility.GetThingStyleDefs(def);
+                hasStyles = true;
             }
-            if (!styles.NullOrEmpty())
+            if (OdysseyActive || hasStyles)
             {
-                this.hasStyles = true;
-                this.height = (unitHeight * baseUnitCount + 3f) * (styles.Count + 1) + 12f;
+                unitHeight = 120f;
             }
-            if (tran == null)
-            {
-                tran = SettingsWindowContents.allTranslations;
-            }
+            pictureHight = unitHeight - LabelHeigh;
+            width = InnerWidth;
+            controlUnitWidth = (width - pictureHight) / 3f;
         }
-        public override void DrawContect(Rect inRect)
+        public void Draw(Rect inRect)
         {
-            Widgets.DrawBox(inRect);
-            Rect rect = inRect.ContractedBy(5f);
             HATweakerSetting.SingleInit(def);
-            float of = rect.width * 0.1f;
-            Rect cr = new Rect(rect.x + of, rect.y, rect.width - of, baseUnitCount * unitHeight);
-            Rect tr = new Rect(rect.x, rect.y, of, rect.height);
-            Widgets.DrawBoxSolid(tr, color2);
-            GUI.Label(tr, def.label, TextMidCenter);
+            Rect Lr = new(inRect.x, inRect.y, width, LabelHeigh);
+            Rect pr = new(inRect.x, inRect.y + LabelHeigh, pictureHight, pictureHight);
+            Rect cr = new(inRect.x + pictureHight, inRect.y + LabelHeigh, controlUnitWidth, LabelHeigh);
             if (HATweakerSetting.SettingData.TryGetValue(def.defName, out var data))
             {
-                //GUI.Label(cr, def.label, TextMidCenter);
-                DrawBasicDataSettings(ref data, cr, tran.defaultStr, def.uiIcon);
-                float add = cr.height + 3f;
-                cr.y += add;
+                Widgets.DrawBoxSolid(Lr, color1);
+                GUI.Label(Lr, def.label, TextMidCenter);
+                Texture icon = def.uiIcon;
+                Widgets.DrawBoxSolid(pr, color2);
+                if (icon != null)
+                {
+                    GUI.DrawTexture(pr, icon);
+                }
+                else
+                {
+                    GUI.Label(pr, "No Icon", TextMidCenter);
+                }
+                int controlCount = 6;
+                if (OdysseyActive)
+                {
+                    controlCount = 7;
+                }
+                Rect hl = new(cr.x, cr.y + cr.height, cr.width * 3, 1f);
+                Color curColor = GUI.color;
+                GUI.color = color0;
+                GUI.DrawTexture(hl, BaseContent.WhiteTex);
+                hl.y += cr.height;
+                GUI.DrawTexture(hl, BaseContent.WhiteTex);
+                hl.height = (controlCount > 6 ? 3f : 2f) * cr.height;
+                hl.y = cr.y;
+                hl.width = 1f;
+                hl.x = cr.x + cr.width;
+                GUI.DrawTexture(hl, BaseContent.WhiteTex);
+                hl.x += cr.width;
+                hl.height = 2 * cr.height;
+                GUI.DrawTexture(hl, BaseContent.WhiteTex);
+                hl.x += cr.width;
+                GUI.DrawTexture(hl, BaseContent.WhiteTex);
+                GUI.color = curColor;
+                for (int i = 0; i < controlCount; i++)
+                {
+                    bool value = data.SettingValue(i);
+                    if (Widgets.RadioButtonLabeled(cr, SettingsWindowContents.SettingValueString(i), value))
+                    {
+                        data.SettingValue(i) = !value;
+                        Action?.Invoke();
+                    }
+                    if (i == 0 && value)
+                    {
+                        break;
+                    }
+                    if ((i + 1) % 3 == 0)
+                    {
+                        cr.x = inRect.x + pictureHight;
+                        cr.y += LabelHeigh;
+                    }
+                    else
+                    {
+                        cr.x += controlUnitWidth;
+                    }
+                }
                 if (hasStyles)
                 {
-                    var st = styles.GetEnumerator();
-                    while (st.MoveNext())
-                    {
-                        var style = st.Current;
-                        if (style != null && !data.ChildrenData.NullOrEmpty() && data.ChildrenData.TryGetValue(style.defName, out var styleData))
-                        {
-                            bool disable = data.UseDefault || styleData.UseDefault;
-                            if (disable)
-                            {
-                                TooltipHandler.TipRegion(cr, tran.pgta);
-                            }
-                            DrawBasicDataSettings(ref styleData, cr, style.label.NullOrEmpty() ? style.defName : style.label, style.UIIcon, disable);
-                            cr.y += add;
-                        }
-                    }
+                    cr.width *= controlCount > 6 ? 2f : 3f;
+                    GUI.Label(cr, "GoToADV".Translate());
                 }
-            }
-        }
 
-        private void DrawBasicDataSettings(ref HATweakerSetting.HATSettingData data, Rect rt, string label = "Default", Texture icon = null, bool disable = false)
-        {
-            Widgets.DrawBoxSolidWithOutline(rt, color1, color0);
-            float uh = rt.height / baseUnitCount;
-            bool od = baseUnitCount == 4;
-            Rect labelRect = new Rect(rt.x, rt.y, rt.width, uh);
-            Widgets.DrawBoxSolid(labelRect, color0);
-            if (icon != null)
-            {
-                Rect iconRect = new Rect(rt.x, rt.y, uh, uh);
-                GUI.DrawTexture(iconRect, icon);
-                labelRect.x += uh;
-                labelRect.width -= uh;
             }
-            GUI.Label(labelRect, label, TextMidCenter);
-            float optionWidth = rt.width / 3;
-            Rect optionRect = new Rect(rt.x + 10f, rt.y + uh, optionWidth - 20f, uh);
-            for (int i = 2; i < baseUnitCount; i++)
-            {
-                Widgets.DrawLineHorizontal(rt.x, rt.y + uh * i, rt.width, color0);
-            }
-            Rect vl = new Rect(rt.x + optionWidth, optionRect.y, 1f, (baseUnitCount - 1) * uh);
-            Widgets.DrawBoxSolid(vl, color0);
-            vl.x += optionWidth;
-            Widgets.DrawBoxSolid(vl, color0);
-            Widgets.DrawHighlightIfMouseover(optionRect);
-            if (Widgets.RadioButtonLabeled(optionRect, tran.noGraphic, data.NoGraphic, disable))
-            {
-                data.NoGraphic = !data.NoGraphic;
-            }
-            if (!data.NoGraphic)
-            {
-                optionRect.x += optionWidth;
-                Widgets.DrawHighlightIfMouseover(optionRect);
-                if (Widgets.RadioButtonLabeled(optionRect, tran.noHair, data.NoHair, disable))
-                {
-                    data.NoHair = !data.NoHair;
-                }
-                optionRect.x += optionWidth;
-                Widgets.DrawHighlightIfMouseover(optionRect);
-                if (Widgets.RadioButtonLabeled(optionRect, tran.hideFight, data.HideNoFight, disable))
-                {
-                    data.HideNoFight = !data.HideNoFight;
-                }
-                optionRect.x = rt.x + 10f;
-
-                optionRect.y += optionRect.height;
-                Widgets.DrawHighlightIfMouseover(optionRect);
-                if (Widgets.RadioButtonLabeled(optionRect, tran.noBeard, data.NoBeard, disable))
-                {
-                    data.NoBeard = !data.NoBeard;
-                }
-                optionRect.x += optionWidth;
-                Widgets.DrawHighlightIfMouseover(optionRect);
-                if (Widgets.RadioButtonLabeled(optionRect, tran.hideDoor, data.HideInDoor, disable))
-                {
-                    data.HideInDoor = !data.HideInDoor;
-                }
-                optionRect.x += optionWidth;
-                Widgets.DrawHighlightIfMouseover(optionRect);
-                if (Widgets.RadioButtonLabeled(optionRect, tran.hideBed, data.HideInBed, disable))
-                {
-                    data.HideInBed = !data.HideInBed;
-                }
-                if (od)
-                {
-                    optionRect.x = rt.x + 10f;
-                    optionRect.y += optionRect.height;
-                    Widgets.DrawHighlightIfMouseover(optionRect);
-                    if (Widgets.RadioButtonLabeled(optionRect, tran.hideNonVacuum, data.HideNonVacuum, disable))
-                    {
-                        data.HideNonVacuum = !data.HideNonVacuum;
-                    }
-                }
-            }
+            Widgets.DrawBox(inRect);
         }
     }
 }
