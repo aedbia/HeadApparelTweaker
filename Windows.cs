@@ -952,7 +952,6 @@ namespace HeadApparelTweaker
         public BasicSettingUnit(float InnerWidth, ThingDef def, Action action = null)
         {
             this.def = def;
-            Action = action;
             if (ModsConfig.OdysseyActive)
             {
                 OdysseyActive = true;
@@ -968,6 +967,14 @@ namespace HeadApparelTweaker
             pictureHight = unitHeight - LabelHeigh;
             width = InnerWidth;
             controlUnitWidth = (width - pictureHight) / 3f;
+            if (action == null)
+            {
+                Action = SettingsWindowContents.ResolveAllApparelGraphics;
+            }
+            else
+            {
+                Action = action;
+            }
         }
         public void Draw(Rect inRect)
         {

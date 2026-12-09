@@ -2,18 +2,17 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
+	<AssemblyTitle>HeadApparelTweaker</AssemblyTitle>
     <GenerateAssemblyInfo>True</GenerateAssemblyInfo>
-    <AssemblyTitle>HeadApparelTweaker</AssemblyTitle>
-    <Product>HeadApparelTweaker</Product>
-    <Copyright>Copyright ©  2026</Copyright>
-    <AssemblyVersion>1.0.0.2</AssemblyVersion>
-    <FileVersion>1.0.0.2</FileVersion>
+	<Copyright>Copyright ©  2026</Copyright>
     <EnableNETAnalyzers>True</EnableNETAnalyzers>
     <Authors>aedbia</Authors>
-    <NuGetAuditMode>direct</NuGetAuditMode>
     <OutputPath>D:\SteamLibrary\steamapps\common\RimWorld\Mods\Head Apparel Tweaker\1.7\Assemblies\</OutputPath>
-	<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-	  <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <NuGetAuditMode>direct</NuGetAuditMode>
+    <FileVersion>1.0.0.2</FileVersion>
+    <AssemblyVersion>1.0.0.2</AssemblyVersion>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>false</DebugSymbols>
@@ -23,11 +22,8 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <LangVersion>14.0</LangVersion>
-    <DebugType>none</DebugType>
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
-  <ItemGroup>
-    <Folder Include="Properties\" />
-  </ItemGroup>
   <ItemGroup>
     <Reference Include="0Harmony">
       <HintPath>D:\SteamLibrary\steamapps\workshop\content\294100\839005762\1.7\Assemblies\0Harmony.dll</HintPath>
@@ -36,8 +32,6 @@
     <Reference Include="ABEasyLib">
       <HintPath>D:\SteamLibrary\steamapps\common\RimWorld\Mods\ApparelTweakerLib\1.7\Assemblies\ABEasyLib.dll</HintPath>
       <Private>False</Private>
-      <EmbedInteropTypes>False</EmbedInteropTypes>
-      <SpecificVersion>False</SpecificVersion>
     </Reference>
     <Reference Include="AlienRace">
       <HintPath>D:\SteamLibrary\steamapps\workshop\content\294100\839005762\1.7\Assemblies\AlienRace.dll</HintPath>
@@ -55,11 +49,5 @@
       <HintPath>D:\SteamLibrary\steamapps\common\RimWorld\Waylith.dll</HintPath>
       <Private>False</Private>
     </Reference>
-  </ItemGroup>
-  <ItemGroup>
-    <EditorConfigFiles Remove="C:\Users\chen4\source\repos\aedbia\HeadApparelTweaker\.editorconfig" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="C:\Users\chen4\source\repos\aedbia\HeadApparelTweaker\.editorconfig" />
   </ItemGroup>
 </Project>

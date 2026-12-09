@@ -28,7 +28,7 @@ namespace HeadApparelTweaker
             Scribe_Values.Look(ref enableExperimental, "enableExperimental", false);
             Scribe_Collections.Look(ref WithHair, "WithHair");
             Scribe_Collections.Look(ref WithBeard, "WithBeard");
-            ABScribeExtensions.Look(ref BaseLayerOffset, "BaseLayerOffset", 4);
+            ABScribeExtensions.Look(ref BaseLayerOffset, "BaseLayerOffset", 4, 0,true);
             ABScribeExtensions.LookDeep(ref SettingData, "HATData");
 
         }

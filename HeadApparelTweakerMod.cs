@@ -17,16 +17,26 @@ namespace HeadApparelTweaker
         public HATweakerMod(ModContentPack content) : base(content)
         {
             setting = GetSettings<HATweakerSetting>();
-            AlienIndex = LoadedModManager.RunningModsListForReading.FindIndex(mod => mod.PackageIdPlayerFacing == "erdelf.HumanoidAlienRaces");
-            if (AlienIndex == -1)
+            string end = "";
+            try
             {
-                AlienIndex = LoadedModManager.RunningModsListForReading.FindIndex(mod => mod.PackageIdPlayerFacing == "erdelf.HumanoidAlienRaces.dev");
+                AlienIndex = LoadedModManager.RunningModsListForReading.FindIndex(mod => mod.PackageIdPlayerFacing == "erdelf.HumanoidAlienRaces");
+                if (AlienIndex == -1)
+                {
+                    AlienIndex = LoadedModManager.RunningModsListForReading.FindIndex(mod => mod.PackageIdPlayerFacing == "erdelf.HumanoidAlienRaces.dev");
+                }
+                Harmony harmony = new(Content.PackageIdPlayerFacing);
+                HarmonyPatchA5.PatchAllByHAT(harmony);
+                end = "[HAT]Patch";
+                if (AlienIndex != -1)
+                {
+                    new HarmonyPatchA5.HarmonyPatchAlienRace(harmony);
+                    end = "[HAT]Alien Patch";
+                }
             }
-            Harmony harmony = new(Content.PackageIdPlayerFacing);
-            HarmonyPatchA5.PatchAllByHAT(harmony);
-            if (AlienIndex != -1)
+            catch
             {
-                new HarmonyPatchA5.HarmonyPatchAlienRace(harmony);
+                Log.Error(end + " Failed");
             }
         }
         public override void DoSettingsWindowContents(Rect inRect)
@@ -36,7 +46,12 @@ namespace HeadApparelTweaker
 
         public override string SettingsCategory()
         {
-            return "ABHATweaker".Translate();
+            string name = "ABHATweaker".Translate();
+            if (name.NullOrEmpty())
+            {
+                name = "AB's Head Apparel Tweaker";
+            }
+            return name;
         }
 
         public override void WriteSettings()
@@ -45,7 +60,7 @@ namespace HeadApparelTweaker
             base.WriteSettings();
         }
 
-        public static void ResolveAllApparelGraphics()
+        /*public static void ResolveAllApparelGraphics()
         {
             if (Current.Game == null || Current.Game.CurrentMap == null)
             {
@@ -56,14 +71,14 @@ namespace HeadApparelTweaker
             {
                 foreach (Pawn pawn in map.mapPawns.AllPawns)
                 {
-                    if (pawn.apparel != null && pawn.apparel.AnyApparel)
+                    if (pawn.apparel != null)
                     {
-                        pawn.apparel.Notify_ApparelChanged();
+                        pawn.Drawer?.renderer?.SetAllGraphicsDirty();
                     }
                 }
             }
 
-        }
+        }*/
     }
 
     [StaticConstructorOnStartup]
@@ -73,7 +88,6 @@ namespace HeadApparelTweaker
         internal static Texture texture = null;
         internal static Texture2D modUI = ContentFinder<Texture2D>.Get("UI/Buttons/body_apparel_ui");
         internal static bool Initialized = false;
-        //public static Dictionary<string, DrawData> drawDataCache = new Dictionary<string, DrawData>();
         public static HATweakerUtility.AlienCompatible alienCompatible = null;
         public static List<string> Layers
         {
@@ -176,7 +190,6 @@ namespace HeadApparelTweaker
             }
             Apparel thing = (Apparel)ThingMaker.MakeThing(def, stuff);
             return thing;
-            //(Apparel)ThingMaker.MakeThing(def, stuff);
         }
 
         internal static void Notify_PositionChanged(this Pawn pawn, IntVec3 ago, IntVec3 now)
