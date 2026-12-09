@@ -22,7 +22,7 @@ namespace HeadApparelTweaker
         private static bool ReDrawPawnTexture = true;
         private static Color color = new ColorInt(38, 43, 43).ToColor;
         private static bool reFliter = true;
-        private static QuickSearchWidget quickSearch = new();
+        private static readonly QuickSearchWidget quickSearch = new();
         private static int TabInt = 0;
         private static ThingStyleDef chooseStyle;
         internal static bool ShowPawnGraphic = false;
@@ -145,7 +145,10 @@ namespace HeadApparelTweaker
             if (basicSettings == null)
             {
                 float innerWidth = rect0.width - 16f;
-                basicSettings = new ScrollViewWidgets<BasicSettingUnit>([.. list.Select(def => new BasicSettingUnit(innerWidth, def))]);
+                basicSettings = new ScrollViewWidgets<BasicSettingUnit>([.. list.Select(def => new BasicSettingUnit(innerWidth, def))], delegate (BasicSettingUnit unit)
+                {
+                    return quickSearch.filter.Matches(unit.Title);
+                });
             }
             if (reFliter)
             {
