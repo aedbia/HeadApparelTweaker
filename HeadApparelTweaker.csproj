@@ -23,6 +23,8 @@
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <LangVersion>14.0</LangVersion>
     <DebugType>embedded</DebugType>
+	<PathMap>$(MSBuildProjectDirectory)=/anonymous/src</PathMap>
+	<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="0Harmony">

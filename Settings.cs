@@ -15,6 +15,8 @@ namespace HeadApparelTweaker
 #pragma warning disable CA2211 // 非常量字段应当不可见
         public static Dictionary<string, HATSettingData> SettingData = [];
         public static bool WorkOnColonist = true;
+        public static bool ConditionWorkOnColonist = false;
+        public static bool HideNonVacuumOnly = true;
         public static bool useIsColonistCache = false;
         public static List<string> WithHair = [];
         public static List<string> WithBeard = [];
@@ -24,11 +26,13 @@ namespace HeadApparelTweaker
         public override void ExposeData()
         {
             Scribe_Values.Look(ref WorkOnColonist, "WorkOnColonist", true);
+            Scribe_Values.Look(ref ConditionWorkOnColonist, "ConditionWorkOnColonist", false);
+            Scribe_Values.Look(ref HideNonVacuumOnly, "HideNonVacuumOnly", true);
             Scribe_Values.Look(ref useIsColonistCache, "useIsColonistCache", false);
             Scribe_Values.Look(ref enableExperimental, "enableExperimental", false);
             Scribe_Collections.Look(ref WithHair, "WithHair");
             Scribe_Collections.Look(ref WithBeard, "WithBeard");
-            ABScribeExtensions.Look(ref BaseLayerOffset, "BaseLayerOffset", 4, 0,true);
+            ABScribeExtensions.Look(ref BaseLayerOffset, "BaseLayerOffset", 4, 0, true);
             ABScribeExtensions.LookDeep(ref SettingData, "HATData");
 
         }
@@ -199,6 +203,16 @@ namespace HeadApparelTweaker
                 Scribe_Values.Look(ref HideInDoor, "HideInDoor", false);
                 Scribe_Values.Look(ref HideInBed, "HideInBed", false);
                 Scribe_Values.Look(ref HideNonVacuum, "HideNonVacuum", false);
+                ABScribeExtensions.Look(ref size, "size", 2, Vector2.one);
+                ABScribeExtensions.Look(ref SouthOffset, "SouthOffset", 2);
+                ABScribeExtensions.Look(ref NorthOffset, "NorthOffset", 2);
+                ABScribeExtensions.Look(ref EastOffset, "EastOffset", 2);
+                ABScribeExtensions.Look(ref WestOffset, "WestOffset", 2);
+                ABScribeExtensions.Look(ref SouthRotation, "SouthRotation", 0);
+                ABScribeExtensions.Look(ref NorthRotation, "NorthRotation", 0);
+                ABScribeExtensions.Look(ref EastRotation, "EastRotation", 0);
+                ABScribeExtensions.Look(ref WestRotation, "WestRotation", 0);
+                ABScribeExtensions.Look(ref LayerOffset, "LayerOffset", 4);
             }
 
             public DrawData GetDrawData(bool reGet = false)
@@ -308,41 +322,48 @@ namespace HeadApparelTweaker
                 {
                     return false;
                 }
-                else if (HideInBed && pawn.InBed())
-                {
-                    return false;
-                }
                 else
                 {
-                    if (HideNoFight && pawn.Drafted)
+                    if ((!WorkOnColonist) && ConditionWorkOnColonist && !HATweakerCache.IsColonist(pawn))
                     {
                         return true;
                     }
-                    var map = pawn.MapHeld;
-                    IntVec3 pos = pawn.Position;
-                    bool canWork = map != null && pos.InBounds(map);
-                    if (canWork)
+                    if (HideInBed && pawn.InBed())
                     {
-                        if (HideInDoor && pos.UsesOutdoorTemperature(map))
+                        return false;
+                    }
+                    else
+                    {
+                        if (HideNoFight && pawn.Drafted)
                         {
                             return true;
                         }
-                        if (ModsConfig.OdysseyActive)
+                        var map = pawn.MapHeld;
+                        IntVec3 pos = pawn.Position;
+                        bool canWork = map != null && pos.InBounds(map);
+                        if (canWork)
                         {
-                            if (map.Biome.inVacuum)
+                            if (HideInDoor && pos.UsesOutdoorTemperature(map))
                             {
-                                if (HideNonVacuum && pos.GetVacuum(map) < 0.5f)
+                                return true;
+                            }
+                            if (ModsConfig.OdysseyActive)
+                            {
+                                if (map.Biome.inVacuum)
+                                {
+                                    if (HideNonVacuum)
+                                    {
+                                        return pos.GetVacuum(map) >= 0.5f;
+                                    }
+                                }
+                                else if (HideNonVacuum && HideNonVacuumOnly)
                                 {
                                     return false;
                                 }
                             }
-                            else if (HideNonVacuum)
-                            {
-                                return false;
-                            }
                         }
+                        return !(HideInDoor || HideNoFight);
                     }
-                    return !(HideInDoor || HideNoFight);
                 }
             }
 

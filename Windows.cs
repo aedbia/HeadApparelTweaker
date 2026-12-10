@@ -685,13 +685,28 @@ namespace HeadApparelTweaker
                 HATweakerSetting.InitSetting();
             }
             one.y += one.height + 5f;
+            Widgets.DrawHighlightIfMouseover(one);
             Widgets.CheckboxLabeled(one, "Only_Colonist".Translate(), ref HATweakerSetting.WorkOnColonist);
             one.y += one.height + 5f;
-            Widgets.CheckboxLabeled(one, "useIsColonistCache".Translate(), ref HATweakerSetting.useIsColonistCache);
+            if (HATweakerSetting.WorkOnColonist)
+            {
+                HATweakerSetting.ConditionWorkOnColonist = false;
+            }
+            Widgets.DrawHighlightIfMouseover(one);            
+            Widgets.CheckboxLabeled(one, "Condition_WorkOnColonist".Translate(), ref HATweakerSetting.ConditionWorkOnColonist, HATweakerSetting.WorkOnColonist);
+            TooltipHandler.TipRegion(one, "Condition_Colonist_Tip".Translate());
+            one.y += one.height + 5f;
+            Widgets.DrawHighlightIfMouseover(one);            
+            Widgets.CheckboxLabeled(one, "HideWhenNotInSpace".Translate(), ref HATweakerSetting.HideNonVacuumOnly);
+            TooltipHandler.TipRegion(one, "HideWhenNotInSpace_Tip".Translate());
+            one.y += one.height + 5f;
+            Widgets.DrawHighlightIfMouseover(one);
+            Widgets.CheckboxLabeled(one, "useIsColonistCache".Translate(), ref HATweakerSetting.useIsColonistCache,true);
+            TooltipHandler.TipRegion(one, "Rewiting...");
             one.y += one.height + 5f;
             Widgets.Label(one, "Global_Layer_Offset".Translate() + ":" + HATweakerSetting.BaseLayerOffset.ToString("f4"));
             one.y += one.height + 5f;
-            if (ABGuiExtensions.HorizontalSlider(one, ref HATweakerSetting.BaseLayerOffset, -0.03f, 0.03f, 0.0001f))
+            if (ABGuiExtensions.HorizontalSlider(one.LeftPart(0.85f), ref HATweakerSetting.BaseLayerOffset, -0.05f, 0.05f, 0.0001f))
             {
                 try
                 {
@@ -721,7 +736,12 @@ namespace HeadApparelTweaker
                 }
 
             }
+            if (Widgets.ButtonText(one.RightPart(0.13f), "Reset".Translate()))
+            {
+                HATweakerSetting.BaseLayerOffset = 0f;
+            }
             one.y += one.height + 5f;
+            Widgets.DrawHighlightIfMouseover(one);
             Widgets.CheckboxLabeled(one, "Enable_Experimental".Translate(), ref HATweakerSetting.enableExperimental);
             TooltipHandler.TipRegion(one, "Enable_Experimental_Tip".Translate());
 
@@ -1046,7 +1066,7 @@ namespace HeadApparelTweaker
                 if (hasStyles)
                 {
                     cr.width *= controlCount > 6 ? 2f : 3f;
-                    GUI.Label(cr, "GoToADV".Translate());
+                    GUI.Label(cr, "GoToADV".Translate(), TextMidCenter);
                 }
 
             }

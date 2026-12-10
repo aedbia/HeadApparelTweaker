@@ -99,7 +99,7 @@ namespace HeadApparelTweaker
         }
         public static bool IsColonist(Pawn pawn)
         {
-
+            ///cache rewriting now.
             return pawn.IsColonist;
         }
         static HATweakerCache()
